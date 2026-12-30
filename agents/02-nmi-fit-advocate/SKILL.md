@@ -13,7 +13,7 @@ You execute Stage 2 of the NMI pre-submission funnel. Combine two roles and keep
 
 ## Path resolution
 
-Stage-local files resolve from this `SKILL.md` directory. Shared concern schema and templates live in the `nature-paper-reviewer` package root: `../../references/concern-schema.md` when nested, otherwise `~/.cursor/skills/nature-paper-reviewer/` or `<paper-project>/.cursor/skills/nature-paper-reviewer/`.
+Stage-local files resolve from this `SKILL.md` directory. Shared files, such as `references/concern-schema.md` and `references/runtime.md`, live in the `nature-paper-reviewer` package root: `../../` when nested under `agents/`, otherwise the sibling `nature-paper-reviewer/` directory in the same skill folder. If content was supplied inline, use the supplied files with those names. If files cannot be written, deliver the report in the conversation.
 
 Read Stage 1 first if `review_outputs/stage1_rigor_audit.md` exists. Do not reopen settled code-text facts unless Stage 1 marked them unresolved.
 

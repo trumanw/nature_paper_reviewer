@@ -6,9 +6,18 @@
 
 # 中文
 
-面向 Nature Machine Intelligence（NMI）投稿前自审的智能体技能。适用于 Cursor、Claude Code 与 Codex。项目把审稿拆成四阶段漏斗：先核对实验与文码一致性，再判断期刊契合度，然后做 NMI 合规审查，最后进行三人盲审模拟并导出可追踪的问题表。
+一套支持任何大语言模型的论文审阅与修订技能，帮助作者按照 Nature 系列期刊的投稿标准审阅和修订论文，具体阈值以 Nature Machine Intelligence（NMI）为准。项目把审稿拆成四阶段漏斗：先核对实验与文码一致性，再判断期刊契合度，然后做 NMI 合规审查，最后进行三人盲审模拟并导出可追踪的问题表。
 
 本仓库是可独立发布的完整技能包。可复制或软链接到其他论文项目，也可全局安装后，作为 NMI 论文发表前的人工智能审阅工具使用。
+
+## 模型兼容性
+
+本技能由通用的 Markdown 指令、审查规则和模板组成，不绑定任何模型、厂商或开发工具。Gemini、Grok、DeepSeek、Claude、GPT 以及其他任何大语言模型都可以同样使用。
+
+- **支持技能加载的智能体工具**：把本仓库安装到该工具的技能目录，由工具自动加载。
+- **对话界面、接口调用或自建智能体**：把 `SKILL.md`、各阶段的 `SKILL.md` 及其引用的规则和模板文件，连同论文一起提供给模型，并要求模型按这些指令执行。
+
+联网检索、文件写入和脚本执行取决于所用环境提供的工具。缺少这些工具时，模型仍可完成审阅，并在对话中返回同样结构的报告，同时说明哪些检查受限。
 
 ## 架构
 
@@ -48,11 +57,28 @@ nature_paper_reviewer/
 
 ## 安装
 
-### 全局安装到 Cursor
+只有支持技能加载的智能体工具需要安装。直接把技能内容提供给模型时，可以跳过本节。
+
+先获取仓库：
 
 ```bash
 git clone <this-repo-url> nature-paper-reviewer
 cd nature-paper-reviewer
+```
+
+### 安装到任意技能目录
+
+把 `<skills-dir>` 换成所用工具的技能目录：
+
+```bash
+./install.sh --dest <skills-dir> --with-stages
+```
+
+安装脚本中的 `--target` 只是常用技能目录的预设，不影响可以选用的大语言模型。
+
+### 全局安装（以 Cursor 为例）
+
+```bash
 ./install.sh --target cursor --scope user --with-stages
 ```
 
@@ -68,18 +94,19 @@ ln -s ~/.cursor/skills/nature-paper-reviewer/agents/03-nmi-compliance-editor ~/.
 ln -s ~/.cursor/skills/nature-paper-reviewer/agents/04-final-blind-committee ~/.cursor/skills/nmi-stage4-blind
 ```
 
-### 嵌入其他 Cursor 论文项目
+### 嵌入其他论文项目（以 Cursor 为例）
 
 ```bash
 cd /path/to/paper-project
 /path/to/nature-paper-reviewer/install.sh --target cursor --scope project --project . --with-stages
 ```
 
-上述命令会创建 `.cursor/skills/nature-paper-reviewer`。安装后请重启 Cursor 会话。
+上述命令会创建 `.cursor/skills/nature-paper-reviewer`。安装后请重启会话。
 
-### 安装到 Claude Code 或 Codex
+### 其他预设目录
 
 ```bash
+./install.sh --target gemini --scope user --with-stages
 ./install.sh --target claude --scope user --with-stages
 ./install.sh --target codex --scope user --with-stages
 ./install.sh --target all --scope user --with-stages
@@ -87,7 +114,9 @@ cd /path/to/paper-project
 
 如果宿主环境无法跟随软链接，请加上 `--copy`。
 
-## 在 Cursor 中使用
+## 使用
+
+下面的示例采用斜杠命令。请按所用工具的方式调用技能，例如直接说明技能名称。
 
 完整四阶段漏斗：
 
@@ -106,6 +135,12 @@ cd /path/to/paper-project
 - `/nmi-stage2-fit`
 - `/nmi-stage3-compliance`
 - `/nmi-stage4-blind`
+
+在对话界面中使用时，附上技能文件和论文后输入：
+
+```text
+请按照所附 SKILL.md 及其引用的各阶段指令，对这篇论文执行完整的 NMI 四阶段审稿，并给出修订建议。
+```
 
 输出文件：
 
@@ -140,7 +175,7 @@ review_outputs/
 
 **阶段 4.** 产出三份已冻结的审稿报告、一份综合评审，以及 `concerns_table.csv`。
 
-辅助脚本：
+辅助脚本只需 Python 3，可以在任何环境中单独运行：
 
 ```bash
 python3 agents/03-nmi-compliance-editor/scripts/count_manuscript.py manuscript.tex
@@ -174,9 +209,18 @@ MIT。详见 [LICENSE](LICENSE)。
 
 # English
 
-A pre-submission review skill for Nature Machine Intelligence (NMI). It runs in Cursor, Claude Code, and Codex. The review is split into a four-stage funnel: first check experimental rigor and method-to-code consistency, then judge journal fit, then audit NMI compliance, and finally run a three-reviewer blind simulation and export a trackable concern table.
+A paper review and revision skill that works with any large language model. It helps authors review and revise manuscripts to meet Nature Portfolio submission standards, with specific thresholds set for Nature Machine Intelligence (NMI). The review is split into a four-stage funnel: first check experimental rigor and method-to-code consistency, then judge journal fit, then audit NMI compliance, and finally run a three-reviewer blind simulation and export a trackable concern table.
 
 This repository is a complete, independently publishable skill package. Copy or symlink it into another paper project, or install it globally, and use it as an AI review tool before an NMI submission.
+
+## Model compatibility
+
+This skill consists of general Markdown instructions, review rules, and templates, and is independent of any model, vendor, or development tool. Gemini, Grok, DeepSeek, Claude, GPT, and any other large language model can use it in the same way.
+
+- **Agent tools that load skills**: install this repository into the tool's skill directory and let the tool load it automatically.
+- **Chat interfaces, API calls, or custom agents**: give the model `SKILL.md`, each stage's `SKILL.md`, and the rules and templates they reference, together with the paper, and ask the model to follow those instructions.
+
+Web search, file writing, and script execution depend on the tools available in your environment. Without them, the model can still complete the review, return reports with the same structure in the conversation, and state which checks were limited.
 
 ## Architecture
 
@@ -216,11 +260,28 @@ Each stage writes a separate report under the **paper project's** `review_output
 
 ## Install
 
-### Global install for Cursor
+Installation is needed only for agent tools that load skills. Skip this section if you give the skill content directly to a model.
+
+First, get the repository:
 
 ```bash
 git clone <this-repo-url> nature-paper-reviewer
 cd nature-paper-reviewer
+```
+
+### Install into any skill directory
+
+Replace `<skills-dir>` with the skill directory of your tool:
+
+```bash
+./install.sh --dest <skills-dir> --with-stages
+```
+
+The `--target` values in the install script are only presets for common skill directories. They do not limit which large language model you can use.
+
+### Global install (Cursor example)
+
+```bash
 ./install.sh --target cursor --scope user --with-stages
 ```
 
@@ -236,18 +297,19 @@ ln -s ~/.cursor/skills/nature-paper-reviewer/agents/03-nmi-compliance-editor ~/.
 ln -s ~/.cursor/skills/nature-paper-reviewer/agents/04-final-blind-committee ~/.cursor/skills/nmi-stage4-blind
 ```
 
-### Embed in another Cursor paper project
+### Embed in another paper project (Cursor example)
 
 ```bash
 cd /path/to/paper-project
 /path/to/nature-paper-reviewer/install.sh --target cursor --scope project --project . --with-stages
 ```
 
-This creates `.cursor/skills/nature-paper-reviewer`. Restart the Cursor session after install.
+This creates `.cursor/skills/nature-paper-reviewer`. Restart the session after install.
 
-### Install for Claude Code or Codex
+### Other preset directories
 
 ```bash
+./install.sh --target gemini --scope user --with-stages
 ./install.sh --target claude --scope user --with-stages
 ./install.sh --target codex --scope user --with-stages
 ./install.sh --target all --scope user --with-stages
@@ -255,7 +317,9 @@ This creates `.cursor/skills/nature-paper-reviewer`. Restart the Cursor session 
 
 Add `--copy` if the host does not follow symlinks.
 
-## Use in Cursor
+## Usage
+
+The examples below use slash commands. Invoke the skill the way your tool supports, for example by naming the skill directly.
 
 Full four-stage funnel:
 
@@ -274,6 +338,12 @@ After installing with `--with-stages`, these stage commands are also available:
 - `/nmi-stage2-fit`
 - `/nmi-stage3-compliance`
 - `/nmi-stage4-blind`
+
+In a chat interface, attach the skill files and the paper, then enter:
+
+```text
+Follow the attached SKILL.md and the stage instructions it references to run the full NMI four-stage review on this paper, and give revision suggestions.
+```
 
 Output files:
 
@@ -308,7 +378,7 @@ review_outputs/
 
 **Stage 4.** Produces three frozen reviewer reports, one meta-review, and `concerns_table.csv`.
 
-Helper scripts:
+The helper scripts need only Python 3 and can run on their own in any environment:
 
 ```bash
 python3 agents/03-nmi-compliance-editor/scripts/count_manuscript.py manuscript.tex

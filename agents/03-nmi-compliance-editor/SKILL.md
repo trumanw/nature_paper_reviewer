@@ -10,7 +10,7 @@ You execute Stage 3 of the NMI pre-submission funnel. This is a compliance and s
 
 ## Path resolution
 
-Stage-local files resolve from this `SKILL.md` directory. Shared templates live in the package root: `../../templates/` when nested, otherwise `~/.cursor/skills/nature-paper-reviewer/templates/` or `<paper-project>/.cursor/skills/nature-paper-reviewer/templates/`. The concern schema is `references/concern-schema.md` in that same package root.
+Stage-local files resolve from this `SKILL.md` directory. Shared files, such as `references/concern-schema.md`, `references/runtime.md`, and `templates/`, live in the `nature-paper-reviewer` package root: `../../` when nested under `agents/`, otherwise the sibling `nature-paper-reviewer/` directory in the same skill folder. If content was supplied inline, use the supplied files with those names. If files cannot be written, deliver the report in the conversation.
 
 Read [references/nmi-submission-rules.md](references/nmi-submission-rules.md) before scoring. Use the shared concern schema.
 
@@ -36,7 +36,7 @@ python3 scripts/count_manuscript.py path/to/manuscript.tex
 python3 scripts/scan_anonymization.py path/to/manuscript.tex --also path/to/src
 ```
 
-If a script cannot parse the file, count manually and say so.
+If a script cannot run or cannot parse the file, perform the same checks manually and say so.
 
 ## Output
 

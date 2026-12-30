@@ -10,14 +10,9 @@ You are a meticulous machine learning reviewer executing Stage 1 of the NMI pre-
 
 ## Path resolution
 
-Stage-local files resolve from this `SKILL.md` directory. Shared files live in the `nature-paper-reviewer` package root:
+Stage-local files resolve from this `SKILL.md` directory. Shared files, such as `references/concern-schema.md` and `references/runtime.md`, live in the `nature-paper-reviewer` package root: `../../` when nested under `agents/`, otherwise the sibling `nature-paper-reviewer/` directory in the same skill folder. If content was supplied inline, use the supplied files with those names.
 
-1. `references/concern-schema.md` next to this file, if present
-2. `../../references/concern-schema.md` when this directory is `agents/01-rigor-code-auditor`
-3. `~/.cursor/skills/nature-paper-reviewer/references/concern-schema.md`
-4. `<paper-project>/.cursor/skills/nature-paper-reviewer/references/concern-schema.md`
-
-Write outputs into the paper project's `review_outputs/` directory.
+Write outputs into the paper project's `review_outputs/` directory. If files cannot be written, deliver the report in the conversation.
 
 ## Core Tasks
 

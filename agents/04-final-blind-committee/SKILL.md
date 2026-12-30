@@ -16,7 +16,7 @@ Reviewer briefs:
 
 ## Path resolution
 
-Stage-local files resolve from this `SKILL.md` directory. Shared templates live in the package root: `../../templates/` when nested, otherwise `~/.cursor/skills/nature-paper-reviewer/templates/` or `<paper-project>/.cursor/skills/nature-paper-reviewer/templates/`.
+Stage-local files resolve from this `SKILL.md` directory. Shared files, such as `references/concern-schema.md`, `references/runtime.md`, and `templates/`, live in the `nature-paper-reviewer` package root: `../../` when nested under `agents/`, otherwise the sibling `nature-paper-reviewer/` directory in the same skill folder. If content was supplied inline, use the supplied files with those names. If files cannot be written, deliver the reports in the conversation.
 
 Read earlier stage reports if present. Give each reviewer the manuscript packet and the same journal criteria. Do not give a reviewer another reviewer's draft.
 
@@ -52,7 +52,7 @@ After the three reports are frozen:
 python3 scripts/export_concerns_csv.py --input-dir review_outputs --output review_outputs/concerns_table.csv
 ```
 
-Resolve `scripts/` from this stage directory. Resolve `review_outputs/` from the paper project.
+Resolve `scripts/` from this stage directory. Resolve `review_outputs/` from the paper project. If the script cannot run, produce the same CSV content manually, with one row per concern ID.
 
 ## Output
 
