@@ -1,8 +1,10 @@
-# Stage [N] — [Title]
+# [Report title]
 
 ## Scope
+- Skill:
 - Manuscript:
 - Code:
+- Context reports used:
 - Assessment boundary:
 
 ## Summary
@@ -17,21 +19,21 @@
 
 ## Concern ledger
 
-### CONCERN S[N]-C01
-- **id**: S[N]-C01
-- **stage**: [N]
+### CONCERN [PREFIX]-C01
+- **id**: [PREFIX]-C01
+- **source**: [skill-name]
 - **severity**: major
 - **blocking**: yes
 - **category**: rigor
 - **location**:
 - **status**: open
-- **reviewers**: stage[N]
+- **reviewers**: [reviewer]
 - **concern**:
 - **evidence**:
 - **resolution_test**:
 
-## Gate
-- stage_ready: yes/no
+## Outcome
+- [metric]: N
 - top_blockers:
   1.
   2.

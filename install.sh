@@ -6,21 +6,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TARGET=""
 DEST=""
 SCOPE="user"
-WITH_STAGES=0
+WITH_SUBSKILLS=0
 COPY=0
 
 usage() {
   cat <<'EOF'
-Usage: ./install.sh [--dest DIR | --target cursor|gemini|claude|codex|all] [--scope user|project] [--project DIR] [--with-stages] [--copy]
+Usage: ./install.sh [--dest DIR | --target cursor|gemini|claude|codex|all] [--scope user|project] [--project DIR] [--with-subskills] [--copy]
 
 The skill works with any large language model. These options only choose where to install it.
 
-  --dest         Any skill directory used by your tool (overrides --scope and --project)
-  --target       Preset skill directory (default: cursor)
-  --scope        user = global home install; project = install inside a project (default: user)
-  --project      Project root when --scope project (default: current directory)
-  --with-stages  Also expose the four stage agents as standalone skills
-  --copy         Copy files instead of creating a symlink
+  --dest            Any skill directory used by your tool (overrides --scope and --project)
+  --target          Preset skill directory (default: cursor)
+  --scope           user = global home install; project = install inside a project (default: user)
+  --project         Project root when --scope project (default: current directory)
+  --with-subskills  Also expose each sub-skill at the top level, for tools that
+                    do not discover nested skills (not needed for Cursor)
+  --copy            Copy files instead of creating a symlink
 EOF
 }
 
@@ -38,7 +39,7 @@ while [[ $# -gt 0 ]]; do
       shift 2 ;;
     --scope) SCOPE="${2:-}"; shift 2 ;;
     --project) PROJECT_DIR="${2:-}"; shift 2 ;;
-    --with-stages) WITH_STAGES=1; shift ;;
+    --with-subskills|--with-stages) WITH_SUBSKILLS=1; shift ;;
     --copy) COPY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; usage; exit 1 ;;
@@ -84,6 +85,7 @@ install_one() {
   fi
   if [[ "$COPY" -eq 1 ]]; then
     cp -R "$src" "$dest"
+    rm -rf "$dest/.git"
   else
     ln -s "$src" "$dest"
   fi
@@ -99,11 +101,22 @@ install_host() {
 install_into() {
   local dest="$1"
   install_one "$dest" "nature-paper-reviewer" "$ROOT"
-  if [[ "$WITH_STAGES" -eq 1 ]]; then
-    install_one "$dest" "nmi-stage1-auditor" "$ROOT/agents/01-rigor-code-auditor"
-    install_one "$dest" "nmi-stage2-fit" "$ROOT/agents/02-nmi-fit-advocate"
-    install_one "$dest" "nmi-stage3-compliance" "$ROOT/agents/03-nmi-compliance-editor"
-    install_one "$dest" "nmi-stage4-blind" "$ROOT/agents/04-final-blind-committee"
+  local legacy
+  for legacy in nmi-stage1-auditor nmi-stage2-fit nmi-stage3-compliance nmi-stage4-blind; do
+    if [[ -L "$dest/$legacy" ]]; then
+      rm "$dest/$legacy"
+      echo "Removed outdated link $dest/$legacy"
+    elif [[ -e "$dest/$legacy" ]]; then
+      echo "Warning: outdated install $dest/$legacy should be removed manually." >&2
+    fi
+  done
+  if [[ "$WITH_SUBSKILLS" -eq 1 ]]; then
+    local sub
+    for sub in "$ROOT"/agents/*/; do
+      sub="${sub%/}"
+      [[ -f "$sub/SKILL.md" ]] || continue
+      install_one "$dest" "$(basename "$sub")" "$sub"
+    done
   fi
 }
 
@@ -128,7 +141,5 @@ fi
 
 echo
 echo "Restart the host session so the skill list refreshes."
-echo "Full funnel:  nature-paper-reviewer"
-if [[ "$WITH_STAGES" -eq 1 ]]; then
-  echo "Single stage: nmi-stage1-auditor | nmi-stage2-fit | nmi-stage3-compliance | nmi-stage4-blind"
-fi
+echo "Orchestrator: nature-paper-reviewer"
+echo "Sub-skills:   $(cd "$ROOT/agents" && echo *)"

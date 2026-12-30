@@ -3,7 +3,7 @@
 ## Manuscript
 - Title:
 - Files reviewed:
-- Prior stage reports used:
+- Context reports used:
 
 ## Reviewer verdicts
 | Reviewer | Lens | Verdict |
@@ -15,16 +15,14 @@
 ## Consensus strengths
 
 ## Consensus blocking concerns
-Only include an item here if at least two frozen reviewer reports independently raised it, or if a prior-stage critical blocker remains open.
+Only include an item here if at least two frozen reviewer reports independently raised it.
 
 ## Other major concerns
 
 ## Where reviewers differ
 
-## Prior-stage residues
-- Stage 1:
-- Stage 2:
-- Stage 3:
+## Carried-forward concerns
+List still-open blockers from context reports, grouped by source skill. Write "None" if no context reports were supplied.
 
 ## Advisory posture
 This is a simulated committee posture for the authors. It is not an NMI editorial decision.

@@ -1,4 +1,4 @@
-# NMI submission rules for Stage 3
+# NMI submission rules
 
 These rules combine Nature Machine Intelligence Article formatting, Nature Portfolio reporting policy, Springer Nature generative-AI policy, and the Nature double-anonymized checklist. Journal pages change. If a live official page disagrees with this file, follow the live page and note the difference.
 
@@ -74,6 +74,6 @@ Use `templates/ai_disclosure_template.md` when drafting a missing statement. Do 
 - ML papers should complete the Nature Portfolio ML checklist items that apply: data sources, splits, leakage, training details, evaluation, and compute.
 - Figure legends should give centre values, error-bar definitions, n, statistical tests, and p-values where those quantities are shown.
 
-## What Stage 3 does not decide
+## What this audit does not decide
 
-Stage 3 does not decide scientific novelty or journal fit. A perfectly formatted paper can still fail Stages 1, 2, or 4.
+This audit does not decide scientific novelty or journal fit. A perfectly formatted paper can still fail on rigor, fit, or peer review.

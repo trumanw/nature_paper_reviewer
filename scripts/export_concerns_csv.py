@@ -11,10 +11,11 @@ from pathlib import Path
 
 
 CONCERN_HEADER = re.compile(r"^###\s+CONCERN\s+(\S+)\s*$", re.M)
+NEXT_HEADING = re.compile(r"^#{1,3}\s", re.M)
 FIELD_RE = re.compile(r"^-\s+\*\*([^*]+)\*\*:\s*(.*)$")
 CSV_FIELDS = [
     "id",
-    "stage",
+    "source",
     "severity",
     "blocking",
     "category",
@@ -26,27 +27,37 @@ CSV_FIELDS = [
     "resolution_test",
     "source_file",
 ]
+# Synthesis reports are merged last so the originating report wins on conflicts.
+SYNTHESIS_FILES = ["blind_committee.md", "meta_review.md"]
+# Reports written before `stage` was replaced by `source`.
+LEGACY_STAGES = {
+    "1": "nmi-rigor-code-auditor",
+    "2": "nmi-fit-advocate",
+    "3": "nmi-compliance-editor",
+    "4": "nmi-blind-committee",
+}
 
 
 def parse_concerns(path: Path) -> list[dict[str, str]]:
     text = path.read_text(encoding="utf-8", errors="replace")
-    matches = list(CONCERN_HEADER.finditer(text))
     rows: list[dict[str, str]] = []
-    for index, match in enumerate(matches):
-        start = match.end()
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        block = text[start:end]
+    for match in CONCERN_HEADER.finditer(text):
+        block = text[match.end() :]
+        heading = NEXT_HEADING.search(block)
+        if heading:
+            block = block[: heading.start()]
         row = {field: "" for field in CSV_FIELDS}
         row["id"] = match.group(1).strip()
         row["source_file"] = path.name
-        row["status"] = "open"
         for line in block.splitlines():
             field_match = FIELD_RE.match(line.strip())
             if not field_match:
                 continue
             key = field_match.group(1).strip().lower().replace(" ", "_")
             value = field_match.group(2).strip()
-            if key in row:
+            if key == "stage" and not row["source"]:
+                row["source"] = LEGACY_STAGES.get(value, value)
+            elif key in row and key != "source_file" and value:
                 row[key] = value
         if not row["concern"]:
             row["concern"] = " ".join(
@@ -56,50 +67,32 @@ def parse_concerns(path: Path) -> list[dict[str, str]]:
     return rows
 
 
+def union(first: str, second: str) -> str:
+    items = {item.strip() for item in f"{first},{second}".split(",") if item.strip()}
+    return ", ".join(sorted(items))
+
+
 def merge_rows(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     merged: dict[str, dict[str, str]] = {}
     for row in rows:
-        key = row["id"] or f"{row['source_file']}:{row['concern'][:40]}"
-        if key not in merged:
-            merged[key] = row
+        current = merged.get(row["id"])
+        if current is None:
+            merged[row["id"]] = row
             continue
-        current = merged[key]
-        reviewers = {
-            item.strip()
-            for item in (current.get("reviewers", "") + "," + row.get("reviewers", "")).split(",")
-            if item.strip()
-        }
-        current["reviewers"] = ", ".join(sorted(reviewers))
-        sources = {
-            item.strip()
-            for item in (current.get("source_file", "") + "," + row.get("source_file", "")).split(",")
-            if item.strip()
-        }
-        current["source_file"] = ", ".join(sorted(sources))
+        for field in ("reviewers", "source_file"):
+            current[field] = union(current[field], row[field])
         for field in CSV_FIELDS:
-            if not current.get(field) and row.get(field):
+            if not current[field] and row[field]:
                 current[field] = row[field]
+    for row in merged.values():
+        row["status"] = row["status"] or "open"
     return list(merged.values())
 
 
 def collect_markdown(input_dir: Path) -> list[Path]:
-    preferred = [
-        "stage1_rigor_audit.md",
-        "stage2_nmi_fit.md",
-        "stage3_nmi_compliance.md",
-        "review_r1.md",
-        "review_r2.md",
-        "review_r3.md",
-        "stage4_blind_committee.md",
-        "meta_review.md",
-    ]
-    files = [input_dir / name for name in preferred if (input_dir / name).is_file()]
-    extras = sorted(
-        path
-        for path in input_dir.glob("*.md")
-        if path.name not in preferred and path.is_file()
-    )
-    return files + extras
+    files = [path for path in input_dir.glob("*.md") if path.is_file()]
+    order = {name: index for index, name in enumerate(SYNTHESIS_FILES)}
+    return sorted(files, key=lambda path: (order.get(path.name, -1), path.name))
 
 
 def main() -> int:
@@ -112,12 +105,12 @@ def main() -> int:
         print(f"Input directory not found: {args.input_dir}", file=sys.stderr)
         return 1
 
-    rows: list[dict[str, str]] = []
     files = collect_markdown(args.input_dir)
     if not files:
         print(f"No Markdown reports found in {args.input_dir}", file=sys.stderr)
         return 1
 
+    rows: list[dict[str, str]] = []
     for path in files:
         rows.extend(parse_concerns(path))
 
@@ -126,8 +119,7 @@ def main() -> int:
     with args.output.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=CSV_FIELDS)
         writer.writeheader()
-        for row in merged:
-            writer.writerow({field: row.get(field, "") for field in CSV_FIELDS})
+        writer.writerows(merged)
 
     print(f"wrote {args.output} ({len(merged)} concerns from {len(files)} files)")
     return 0

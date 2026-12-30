@@ -1,4 +1,4 @@
-# Stage 1 code and rigor checklist
+# Code and rigor checklist
 
 Use this as a coverage list. Do not turn every unchecked box into a concern. Raise a concern only when the manuscript or code supports it.
 

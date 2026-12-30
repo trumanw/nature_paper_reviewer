@@ -10,12 +10,16 @@ Resolve every path in this package from the directory that contains the root `SK
 
 The skill root can be any directory. Common examples are `~/.agents/skills/nature-paper-reviewer` and `<project>/.cursor/skills/nature-paper-reviewer`. When the package content was supplied inline, match each referenced path to the supplied file with that name.
 
-If a nested stage skill is invoked alone, its own `SKILL.md` directory is the stage root. Shared files are not always beside that stage skill. Look in this order:
+If a nested skill under `agents/` is invoked alone, its own `SKILL.md` directory is its local root. Shared files are not always beside that skill. Look in this order:
 
-1. the stage directory
-2. `../../` when the stage directory, after resolving symlinks, is `agents/<stage-name>`
-3. a sibling `nature-paper-reviewer/` directory next to the stage directory
+1. the local directory
+2. `../../` when the local directory, after resolving symlinks, is `agents/<skill-name>`
+3. a sibling `nature-paper-reviewer/` directory next to the local directory
 4. any other `nature-paper-reviewer/` directory in the current environment's project or user skill directories
+
+## Context reports
+
+Each skill under `agents/` runs on its own. Context reports are other review reports supplied as optional background. Inside a workflow, the orchestrator chooses them. When a skill is invoked alone, use only the reports the user names. If no context report is supplied, assess the manuscript directly and say so in the report.
 
 ## Inputs
 
@@ -35,7 +39,7 @@ For unpublished manuscripts, search public technical concepts, paper titles, and
 
 If web search is unavailable, still audit internal evidence, mark citation and novelty checks as limited, and do not simulate a literature search from memory.
 
-If file writing is unavailable, return the same report structure in chat and say which files were not created. A report delivered this way satisfies every instruction to save a file, and later stages read earlier reports from the conversation.
+If file writing is unavailable, return the same report structure in chat and say which files were not created. A report delivered this way satisfies every instruction to save a file, and later skills read earlier reports from the conversation.
 
 If scripts cannot be executed, perform the same checks manually, say that counts are manual, and return the concerns table as CSV text with the columns defined in `concern-schema.md`.
 
@@ -43,4 +47,4 @@ If a referenced package file was not supplied, ask the user for it before contin
 
 ## Language
 
-Follow the user's language for summaries to the user. Write the archival stage reports in English unless the user requests otherwise, because NMI review artifacts are English-facing.
+Follow the user's language for summaries to the user. Write the archival reports in English unless the user requests otherwise, because NMI review artifacts are English-facing.
