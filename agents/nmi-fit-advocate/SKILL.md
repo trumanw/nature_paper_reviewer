@@ -15,9 +15,13 @@ You assess whether a manuscript fits Nature Machine Intelligence. Combine two ro
 
 Local files resolve from this `SKILL.md` directory. Shared files, such as `references/concern-schema.md` and `references/runtime.md`, live in the `nature-paper-reviewer` package root: `../../` when nested under `agents/`, otherwise the sibling `nature-paper-reviewer/` directory in the same skill folder. If content was supplied inline, use the supplied files with those names. If files cannot be written, deliver the report in the conversation.
 
-- **Inputs**: the manuscript.
+Follow the shared `references/resource-policy.md` for work units, saved progress, budgets, and resource errors. When invoked alone, start or resume a run there as described under "When a skill is invoked alone". Every report opens with the `## Status` section of the shared `templates/report_template.md` and ends with `<!-- END OF REPORT -->`. Write each concern once, in the ledger, and refer to it by ID elsewhere.
+
+- **Inputs**: the manuscript, preferably `review_outputs/inputs/manuscript.md` and `display_items.json`.
 - **Context reports**: optional. Use only those supplied by the orchestrator or the user. If a rigor and code audit is supplied, do not reopen settled code-text facts unless that audit marked them unresolved. Without one, judge the evidence directly from the manuscript.
 - **Output**: `review_outputs/nmi_fit.md` in the paper project.
+
+This skill is one unit, `fit/report`. Under `light`, read the main text only and look up at most a few prior works. Under `standard`, add the supplement sections that support the main claims. Under `exhaustive`, read the full supplement. If the report grows too long, split it into `fit/part-01` and `fit/part-02` and assemble them.
 
 Use [references/nmi-fit-rubric.md](references/nmi-fit-rubric.md) for scope tests. Write concerns with the shared schema.
 
@@ -53,6 +57,15 @@ Save findings to `review_outputs/nmi_fit.md`.
 ```markdown
 # NMI Fit and Rejection Risk
 
+## Status
+- status: complete/partial
+- budget: light/standard/exhaustive
+- run_id: <run id>
+- coverage:
+  - required questions answered: N/N
+- top_blockers:
+  1. <ID> <one line>, or write `none`
+
 ## Scope
 ## Fit posture
 ## Why NMI rather than a specialist ML venue
@@ -60,12 +73,12 @@ Save findings to `review_outputs/nmi_fit.md`.
 ## Overclaim register
 | Location | Claim | Evidence bound | Risk |
 ## Devil's Advocate rejection narrative
-## Major concerns
-## Minor concerns
 ## Concern ledger
 ## Outcome
 - fit_posture: strong/plausible/weak/out of scope
 - blocking_overclaims: N
+
+<!-- END OF REPORT -->
 ```
 
 Every material concern must appear as a `### CONCERN FIT-Cxx` block with `source` set to `nmi-fit-advocate`.

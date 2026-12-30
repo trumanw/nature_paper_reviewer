@@ -38,7 +38,11 @@ Every skill writes concerns in this block format so that other skills and `scrip
 | `status` | `open`, `fixed`, `wontfix`, `needs-author` |
 | `reviewers` | One value from Sources, or a comma-separated list |
 
-Keep each field on one line. When carrying a concern into another report, reuse its `id` and `source` and add to `reviewers`. The exporter merges blocks that share an `id`.
+Keep each field on one line. When carrying a concern into another report, reuse its `id` and `source` and add to `reviewers`. The exporter merges blocks that share an `id`, and the report of the skill that owns the ID wins on conflicts.
+
+Write each concern once per report. Other sections refer to it by ID. Keep every `critical` and `major` concern, and merge similar `minor` concerns into one block that lists all locations. Never raise a concern for a check that was not run; record that gap under `coverage`.
+
+When a report is built from several units, reserve an ID range per unit so that IDs cited in `top_blockers` stay valid: `rigor/evidence` uses `RIGOR-C01`–`C39`, `rigor/citations` uses `C40`–`C69`, and `rigor/code` uses `C70` onward. During a recheck, existing IDs are kept.
 
 Do not invent locations. If a pointer is missing, write `not located` and keep the concern only when the manuscript text still supports it.
 

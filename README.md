@@ -36,7 +36,7 @@
     │
     ▼
 共享层    references/、templates/、scripts/
-          问题记录格式、运行约定、报告模板、问题追踪表导出
+          问题记录格式、运行约定、资源策略、报告模板、辅助脚本
 ```
 
 ```text
@@ -48,6 +48,7 @@ nature_paper_reviewer/
 ├── references/
 │   ├── workflows.md
 │   ├── concern-schema.md
+│   ├── resource-policy.md
 │   └── runtime.md
 ├── agents/
 │   ├── nmi-rigor-code-auditor/
@@ -55,6 +56,9 @@ nature_paper_reviewer/
 │   ├── nmi-compliance-editor/
 │   └── nmi-blind-committee/
 ├── scripts/
+│   ├── prepare_inputs.py
+│   ├── run_state.py
+│   ├── verify_citations.py
 │   └── export_concerns_csv.py
 └── templates/
     ├── meta_review_template.md
@@ -68,15 +72,17 @@ nature_paper_reviewer/
 
 | 流程 | 适用场景 | 执行顺序 |
 |---|---|---|
-| `full-review` | 投稿前的完整审查，也是默认流程 | 严谨性审计 → 契合度评估 → 合规审查 → 盲审模拟 |
-| `fit-prescreen` | 判断是否值得投 NMI 或改投 NMI | 契合度评估 → 合规审查 |
-| `revision-recheck` | 修改后复查 | 重跑仍有未解决问题的子技能 |
+| `full-review` | 投稿前的完整审查，也是默认流程 | 脚本预检 → 严谨性审计 → 契合度评估 → 合规审查 → 盲审模拟 |
+| `fit-prescreen` | 判断是否值得投 NMI 或改投 NMI | 脚本预检 → 契合度评估 → 合规审查 |
+| `revision-recheck` | 修改后复查 | 只复查有未解决问题的单元和改动过的章节 |
+| `resume` | 继续中断的审稿 | 沿用原流程，只执行未完成的单元 |
 | `single` | 只做某一项检查 | 指定的一个子技能 |
 | `custom` | 自行组合 | 按指定的子技能和顺序执行 |
 
 使用建议：
 
-- 完整审查先做严谨性审计，后面的契合度评估就能依据已经核实的证据。发现严重的文码不一致或虚构引用时，流程会暂停，等你决定是否继续。
+- 脚本预检先统计字数和图表、扫描身份泄露，完整审查还会核对引用元数据。
+- 完整审查先做严谨性审计，后面的契合度评估就能依据已经核实的证据。审计的每个单元结束后都会检查，发现严重的文码不一致或有明确证据的虚构引用时，流程会暂停，等你决定是否继续。
 - 如果稿件原本是为会议或其他期刊准备的，建议先跑 `fit-prescreen`。契合度偏弱时，流程会在评估后暂停。
 - 盲审模拟放在最后。三位审稿人只看稿件，其他报告只在汇总时使用。
 - `revision-recheck` 会先把上一轮结果归档到 `review_outputs/archive/`，并沿用原有的问题编号。
@@ -113,7 +119,7 @@ cd nature-paper-reviewer
 ```bash
 mkdir -p ~/.cursor/skills
 cp -R . ~/.cursor/skills/nature-paper-reviewer
-rm -rf ~/.cursor/skills/nature-paper-reviewer/.git
+rm -rf ~/.cursor/skills/nature-paper-reviewer/{.git,dev,tests}
 ```
 
 ### 嵌入其他论文项目（以 Cursor 为例）
@@ -183,6 +189,10 @@ cd /path/to/paper-project
 
 ```text
 review_outputs/
+├── run_state.json
+├── inputs/
+├── work/
+├── cache/
 ├── rigor_code_audit.md
 ├── nmi_fit.md
 ├── nmi_compliance.md
@@ -194,9 +204,54 @@ review_outputs/
 └── concerns_table.csv
 ```
 
+## 预算与续跑
+
+审稿被拆成若干工作单元，每完成一个就保存结果，并记录到 `review_outputs/run_state.json`。这些机制能降低触发配额限制的概率，并让中断后的任务可以继续。平台本身的配额不会因此提高。
+
+### 预算档位
+
+| 档位 | 引用核验 | 文码审计 | 盲审 |
+|---|---|---|---|
+| `light` | 脚本核对全部元数据，模型核验约 10 条核心引用 | 只查核心方法 | 不运行 |
+| `standard`（默认） | 脚本核对全部元数据，模型核验存疑项和核心引用 | 与主要论断相关的代码 | 三位审稿人，逐个运行 |
+| `exhaustive` | 逐条核验元数据和结论 | 全部方法与超参数 | 三位审稿人 |
+
+`exhaustive` 只在你明确指定时使用。每份报告开头都会写明覆盖率和最主要的阻断问题。子技能默认在当前会话中执行，只有盲审等需要隔离的任务才交给子智能体，每次运行最多启动 6 个。
+
+```text
+/nature-paper-reviewer 用 light 档位对 main.tex 执行完整审稿。
+```
+
+### 查看进度与续跑
+
+```text
+/nature-paper-reviewer 继续上次中断的审稿。
+```
+
+续跑只执行未完成的单元。如果稿件、参考文献或代码在中断期间有改动，受影响的单元会重新执行，旧结果移到 `review_outputs/work/stale/`。也可以在论文项目中直接查看进度：
+
+```bash
+python3 <skill-root>/scripts/run_state.py status
+python3 <skill-root>/scripts/run_state.py check
+```
+
+### 故障排查
+
+| 现象 | 处理方式 |
+|---|---|
+| `resource_exhausted`、429 或超时 | 已完成的单元会保留。技能会等待 60 秒和 180 秒，用更小的单元最多重试两次。仍然失败就停止，稍后用 `resume` 继续 |
+| 提示配额、预算或计费受限 | 技能立即停止。等配额恢复后续跑 |
+| 单元状态为 `failed` | 确认可以重试后，运行 `run_state.py resume --force` |
+| 子智能体数量达到上限 | 运行 `run_state.py resume --max-subagents 9` 提高上限，或同意在当前会话中补写 |
+| 续跑时大量单元被作废 | 输入内容有改动。若改动无关紧要，可在续跑时加 `--accept-changes` |
+| 报告校验失败 | 检查报告是否包含 `## Status` 段，并以 `<!-- END OF REPORT -->` 结尾。缺少结尾标记通常说明文件被截断 |
+| 引用状态为 `unchecked` | 该条尚未检索，或检索因网络问题失败。重新运行 `verify_citations.py` 即可继续 |
+| 词数统计出现警告 | 用 `count_manuscript.py --sections` 检查章节划分，并确认传入的是主文件 |
+| 代码文件过多 | 用 `--code` 只指定入口脚本和相关配置，用 `--exclude` 排除无关目录 |
+
 ## 各子技能的审查内容
 
-**`nmi-rigor-code-auditor`**：检查基线是否公平、消融是否完整、统计是否充分、引用是否存在幻觉，以及文稿方法描述与代码是否一致。严重不一致会标记为 `[CRITICAL CODE-TEXT MISMATCH]`。
+**`nmi-rigor-code-auditor`**：检查基线是否公平、消融是否完整、统计是否充分、引用是否存在幻觉，以及文稿方法描述与代码是否一致。严重不一致会标记为 `[CRITICAL CODE-TEXT MISMATCH]`。审计分为实验严谨性、引用核验和文码一致性三个单元，分别保存。
 
 **`nmi-fit-advocate`**：追问这篇论文为何应发表在 NMI，而不是 NeurIPS 或 ICML；标出过度断言；并写出魔鬼代言人式的拒稿叙事。
 
@@ -210,25 +265,31 @@ review_outputs/
 - 方法部分须披露生成式人工智能的使用，并写明模型名称与版本
 - 不得使用生成式人工智能绘制的图像
 
-**`nmi-blind-committee`**：产出三份已冻结的审稿报告和一份综合评审。
+**`nmi-blind-committee`**：逐个运行三位审稿人，每份报告完成后立即冻结，再由当前会话写出综合评审。
 
 辅助脚本只需 Python 3，可以在任何环境中单独运行：
 
 ```bash
-python3 agents/nmi-compliance-editor/scripts/count_manuscript.py manuscript.tex
-python3 agents/nmi-compliance-editor/scripts/scan_anonymization.py manuscript.tex --also src --term "Author Name"
-python3 scripts/export_concerns_csv.py --input-dir review_outputs
+python3 scripts/prepare_inputs.py manuscript.tex --code src
+python3 scripts/verify_citations.py review_outputs/inputs/references.json --max-seconds 120
+python3 agents/nmi-compliance-editor/scripts/count_manuscript.py manuscript.tex --sections
+python3 agents/nmi-compliance-editor/scripts/scan_anonymization.py manuscript.tex --also src --term "Author Name" --max-findings 20
+python3 scripts/export_concerns_csv.py --run-state review_outputs/run_state.json
+python3 scripts/export_concerns_csv.py --run-state review_outputs/run_state.json --blockers-only
 ```
 
 ## 扩展
 
-新增子技能时，在 `agents/` 下创建与技能名同名的目录，在 `references/concern-schema.md` 中登记它的来源名和问题编号前缀，再把它加入 `SKILL.md` 和 `references/workflows.md`。调整已有流程的顺序只需修改 `references/workflows.md`。
+新增子技能时，在 `agents/` 下创建与技能名同名的目录，在 `references/concern-schema.md` 中登记它的来源名和问题编号前缀，说明它可拆分的单元和各预算档位的范围，再把它加入 `SKILL.md`、`references/workflows.md` 和 `scripts/run_state.py`。调整已有流程的顺序时，同步修改 `references/workflows.md` 和 `scripts/run_state.py`。
+
+仓库中的 `tests/` 包含故障恢复测试，可用 `python3 -m unittest discover tests` 运行。`dev/` 存放早期草稿。这两个目录在复制安装时不会被带入。
 
 ## 使用边界
 
 - 本工具用于协助作者自审，不构成 NMI 编辑决定，也不能替代人工同行评审。
 - 期刊目前要求审稿人不要把稿件上传到生成式人工智能工具。请仅处理你有权处理的稿件。
-- 引用与新颖性核查需要能够访问原始文献。若无法检索，报告中必须写明这一限制。
+- 引用与新颖性核查需要能够访问原始文献。若无法检索，报告中必须写明这一限制，相关引用记为 `unchecked`。
+- `verify_citations.py` 只向 Crossref、OpenAlex 和 arXiv 发送公开的书目信息。不希望联网时使用 `--offline`。
 - `count_manuscript.py` 给出的是估计词数。投稿前请以排版后的文稿为准再次确认。
 - 正式投稿前，请再次核对 NMI 与 Springer Nature 的现行政策页面。
 
@@ -280,7 +341,7 @@ Sub-skills     agents/nmi-rigor-code-auditor    rigor, citations, method-to-code
     │
     ▼
 Shared         references/, templates/, scripts/
-               concern format, runtime conventions, report templates, tracker export
+               concern format, runtime conventions, resource policy, report templates, helper scripts
 ```
 
 ```text
@@ -292,6 +353,7 @@ nature_paper_reviewer/
 ├── references/
 │   ├── workflows.md
 │   ├── concern-schema.md
+│   ├── resource-policy.md
 │   └── runtime.md
 ├── agents/
 │   ├── nmi-rigor-code-auditor/
@@ -299,6 +361,9 @@ nature_paper_reviewer/
 │   ├── nmi-compliance-editor/
 │   └── nmi-blind-committee/
 ├── scripts/
+│   ├── prepare_inputs.py
+│   ├── run_state.py
+│   ├── verify_citations.py
 │   └── export_concerns_csv.py
 └── templates/
     ├── meta_review_template.md
@@ -312,15 +377,17 @@ Each sub-skill's folder name matches its skill name and describes only its funct
 
 | Workflow | When to use | Order |
 |---|---|---|
-| `full-review` | A complete pre-submission review; the default | Rigor audit → fit assessment → compliance check → blind simulation |
-| `fit-prescreen` | Deciding whether to submit or retarget to NMI | Fit assessment → compliance check |
-| `revision-recheck` | Rechecking after revisions | Rerun sub-skills that still have unresolved concerns |
+| `full-review` | A complete pre-submission review; the default | Script precheck → rigor audit → fit assessment → compliance check → blind simulation |
+| `fit-prescreen` | Deciding whether to submit or retarget to NMI | Script precheck → fit assessment → compliance check |
+| `revision-recheck` | Rechecking after revisions | Recheck only units with unresolved concerns and changed sections |
+| `resume` | Continuing an interrupted review | The original workflow, running only unfinished units |
 | `single` | One specific check | The one named sub-skill |
 | `custom` | Your own combination | The sub-skills and order you specify |
 
 Guidance:
 
-- The full review starts with the rigor audit so that the fit assessment builds on verified evidence. If a critical code-text mismatch or a fabricated citation turns up, the workflow pauses until you decide whether to continue.
+- The script precheck counts words and display items and scans for identity leaks. In a full review it also checks citation metadata.
+- The full review starts with the rigor audit so that the fit assessment builds on verified evidence. After each audit unit, a critical code-text mismatch or a citation with clear evidence of fabrication pauses the workflow until you decide whether to continue.
 - If the manuscript was prepared for a conference or another journal, start with `fit-prescreen`. The workflow pauses after the assessment when the fit is weak.
 - Run the blind simulation last. The three reviewers see only the manuscript, and other reports are used only during synthesis.
 - `revision-recheck` archives the previous results under `review_outputs/archive/` first and keeps the existing concern IDs.
@@ -357,7 +424,7 @@ Equivalent manual install:
 ```bash
 mkdir -p ~/.cursor/skills
 cp -R . ~/.cursor/skills/nature-paper-reviewer
-rm -rf ~/.cursor/skills/nature-paper-reviewer/.git
+rm -rf ~/.cursor/skills/nature-paper-reviewer/{.git,dev,tests}
 ```
 
 ### Embed in another paper project (Cursor example)
@@ -427,6 +494,10 @@ Output files of a full review:
 
 ```text
 review_outputs/
+├── run_state.json
+├── inputs/
+├── work/
+├── cache/
 ├── rigor_code_audit.md
 ├── nmi_fit.md
 ├── nmi_compliance.md
@@ -438,9 +509,54 @@ review_outputs/
 └── concerns_table.csv
 ```
 
+## Budget and resume
+
+A review is split into work units. Each finished unit is saved and recorded in `review_outputs/run_state.json`. This makes quota errors less likely and lets an interrupted review continue. It cannot raise the platform's quota.
+
+### Budget tiers
+
+| Tier | Citations | Method-to-Code | Blind review |
+|---|---|---|---|
+| `light` | Script checks all metadata; the model checks about 10 core citations | Core method only | Not run |
+| `standard` (default) | Script checks all metadata; the model checks doubtful entries and core citations | Code behind the main claims | Three reviewers, one at a time |
+| `exhaustive` | Metadata and cited claim for every entry | All methods and hyperparameters | Three reviewers |
+
+`exhaustive` runs only when you ask for it. Every report opens with its coverage and top blockers. Sub-skills run in the current session by default. Subagents are reserved for work that needs isolation, such as blind review, with at most 6 launches per run.
+
+```text
+/nature-paper-reviewer Run the full review on main.tex with the light budget.
+```
+
+### Checking progress and resuming
+
+```text
+/nature-paper-reviewer Resume the interrupted review.
+```
+
+Resuming runs only unfinished units. If the manuscript, bibliography, or code changed in the meantime, affected units run again and their old outputs move to `review_outputs/work/stale/`. You can also inspect progress from the paper project:
+
+```bash
+python3 <skill-root>/scripts/run_state.py status
+python3 <skill-root>/scripts/run_state.py check
+```
+
+### Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| `resource_exhausted`, 429, or a timeout | Finished units are kept. The skill waits 60 s and then 180 s and retries at most twice with a smaller unit. If that fails it stops, and you can `resume` later |
+| A quota, budget, or billing limit | The skill stops at once. Resume after the quota recovers |
+| A unit is `failed` | When it is safe to retry, run `run_state.py resume --force` |
+| The subagent limit is reached | Raise it with `run_state.py resume --max-subagents 9`, or approve drafting in the current session |
+| Many units are invalidated on resume | The inputs changed. If the edits are immaterial, add `--accept-changes` when resuming |
+| A report fails validation | Check that it has a `## Status` section and ends with `<!-- END OF REPORT -->`. A missing marker usually means the file was truncated |
+| Citations are `unchecked` | They were not searched yet, or the lookup failed. Rerun `verify_citations.py` to continue |
+| Word counts come with a warning | Inspect the split with `count_manuscript.py --sections` and confirm you passed the main file |
+| Too many code files | Pass only entry scripts and relevant configs with `--code`, and skip unrelated directories with `--exclude` |
+
 ## What each sub-skill checks
 
-**`nmi-rigor-code-auditor`**: Checks baseline fairness, ablation completeness, statistical support, citation hallucinations, and consistency between the manuscript method description and the code. Critical mismatches are tagged `[CRITICAL CODE-TEXT MISMATCH]`.
+**`nmi-rigor-code-auditor`**: Checks baseline fairness, ablation completeness, statistical support, citation hallucinations, and consistency between the manuscript method description and the code. Critical mismatches are tagged `[CRITICAL CODE-TEXT MISMATCH]`. The audit saves three units separately: experimental rigor, citations, and method-to-code.
 
 **`nmi-fit-advocate`**: Asks why the paper should appear in NMI rather than NeurIPS or ICML, flags overclaiming, and writes a devil's-advocate rejection narrative.
 
@@ -454,25 +570,31 @@ review_outputs/
 - Methods disclosure of generative AI use, including model name and version
 - No figures drawn with generative AI
 
-**`nmi-blind-committee`**: Produces three frozen reviewer reports and one meta-review.
+**`nmi-blind-committee`**: Runs three reviewers one at a time, freezes each report as it finishes, and writes the meta-review in the current session.
 
 The helper scripts need only Python 3 and can run on their own in any environment:
 
 ```bash
-python3 agents/nmi-compliance-editor/scripts/count_manuscript.py manuscript.tex
-python3 agents/nmi-compliance-editor/scripts/scan_anonymization.py manuscript.tex --also src --term "Author Name"
-python3 scripts/export_concerns_csv.py --input-dir review_outputs
+python3 scripts/prepare_inputs.py manuscript.tex --code src
+python3 scripts/verify_citations.py review_outputs/inputs/references.json --max-seconds 120
+python3 agents/nmi-compliance-editor/scripts/count_manuscript.py manuscript.tex --sections
+python3 agents/nmi-compliance-editor/scripts/scan_anonymization.py manuscript.tex --also src --term "Author Name" --max-findings 20
+python3 scripts/export_concerns_csv.py --run-state review_outputs/run_state.json
+python3 scripts/export_concerns_csv.py --run-state review_outputs/run_state.json --blockers-only
 ```
 
 ## Extending
 
-To add a sub-skill, create a folder under `agents/` with the same name as the skill, register its source name and concern ID prefix in `references/concern-schema.md`, and add it to `SKILL.md` and `references/workflows.md`. To reorder an existing workflow, edit only `references/workflows.md`.
+To add a sub-skill, create a folder under `agents/` with the same name as the skill, register its source name and concern ID prefix in `references/concern-schema.md`, declare its units and what each budget covers, and add it to `SKILL.md`, `references/workflows.md`, and `scripts/run_state.py`. To reorder an existing workflow, edit `references/workflows.md` and `scripts/run_state.py` together.
+
+The repository's `tests/` folder holds failure-recovery tests, run with `python3 -m unittest discover tests`. `dev/` keeps an early draft. Copy installs leave out both folders.
 
 ## Limits
 
 - This tool assists authors. It is not an NMI editorial decision and not a substitute for human peer review.
 - Journal policy currently asks reviewers not to upload manuscripts into generative AI tools. Use this skill only on manuscripts you are authorized to process.
-- Citation and novelty checks need access to the original sources. If search is unavailable, the report must say so.
+- Citation and novelty checks need access to the original sources. If search is unavailable, the report must say so, and affected citations are recorded as `unchecked`.
+- `verify_citations.py` sends only public bibliographic fields to Crossref, OpenAlex, and arXiv. Use `--offline` to stay off the network.
 - Word counts from `count_manuscript.py` are estimates. Confirm against the compiled manuscript before submission.
 - Recheck the live NMI and Springer Nature policy pages before filing.
 

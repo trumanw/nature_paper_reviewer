@@ -1,21 +1,31 @@
 # [Report title]
 
+## Status
+- status: complete
+- budget: standard
+- run_id: [run id]
+- coverage:
+  - citations checked: N/N
+  - code files checked: N/N
+- top_blockers:
+  1. [ID] [one-line summary]
+  2. [ID] [one-line summary]
+  3. [ID] [one-line summary]
+
 ## Scope
 - Skill:
 - Manuscript:
 - Code:
 - Context reports used:
 - Assessment boundary:
+- Not checked:
 
 ## Summary
 
 ## Strengths
 
-## Critical blockers
-
-## Major concerns
-
-## Minor concerns
+## [Skill-specific sections]
+Refer to concerns by ID here.
 
 ## Concern ledger
 
@@ -34,7 +44,5 @@
 
 ## Outcome
 - [metric]: N
-- top_blockers:
-  1.
-  2.
-  3.
+
+<!-- END OF REPORT -->

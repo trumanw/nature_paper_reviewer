@@ -1,6 +1,6 @@
 # Code and rigor checklist
 
-Use this as a coverage list. Do not turn every unchecked box into a concern. Raise a concern only when the manuscript or code supports it.
+Use this as a coverage list within the chosen budget. Do not turn every unchecked box into a concern. Raise a concern only when the manuscript or code supports it.
 
 ## Experimental rigor
 
@@ -30,16 +30,31 @@ Use this as a coverage list. Do not turn every unchecked box into a concern. Rai
 - The manuscript's paraphrase matches the cited paper's actual conclusion.
 - Preprints are not silently cited as peer-reviewed proceedings papers.
 - A real paper with the wrong claim attached is treated as a citation error, not a pass.
-- Unverifiable entries are listed as hallucinated or unresolved. Critiques that depend on them are removed or qualified.
+- Critiques that depend on unverified entries are removed or qualified.
+
+Give every entry exactly one status:
+
+| Status | Meaning |
+|---|---|
+| `verified` | A source confirms the metadata, and the claim when it was checked |
+| `metadata-mismatch` | The work exists, but title, authors, year, or venue differ |
+| `claim-mismatch` | The work exists, but the manuscript misstates its conclusion |
+| `not-found` | Searches succeeded and several sources have no match |
+| `hallucinated` | There is explicit evidence of fabrication, such as an identifier that belongs to an unrelated work combined with invented authors, or a nonexistent venue or volume |
+| `unchecked` | Not searched, or the search failed because of a resource error |
+
+Absence from search results alone is `not-found`. Books, theses, software, and very recent preprints are often missing from indexes. `unchecked` entries count as unfinished coverage and never become concerns.
 
 ## Method-to-Code consistency (ScientistTwo I4)
 
-Scan at least:
+List the files to read before opening them, starting from the entry scripts and the experiment configs that match this manuscript. Typical candidates:
 
 - `model.py`, `models/`, `network.py`, `architecture.py`
 - `train.py`, `trainer.py`, `main.py`
-- `configs/*.yaml`, `configs/*.yml`, `*.json`, `hparams.py`
+- `configs/*.yaml`, `configs/*.yml`, `hparams.py`, and `.json` files that hold experiment configuration
 - loss, optimizer, scheduler, and evaluation scripts
+
+Exclude `data/`, `checkpoints/`, `.venv/`, `backups/`, earlier experiments, and old review directories. Pass such directories to `prepare_inputs.py --exclude`.
 
 Cross-check:
 

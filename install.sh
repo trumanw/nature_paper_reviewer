@@ -86,6 +86,7 @@ install_one() {
   if [[ "$COPY" -eq 1 ]]; then
     cp -R "$src" "$dest"
     rm -rf "$dest/.git"
+    if [[ "$src" == "$ROOT" ]]; then rm -rf "$dest/dev" "$dest/tests"; fi
   else
     ln -s "$src" "$dest"
   fi

@@ -6,7 +6,7 @@ These instructions apply to any large language model, including Gemini, Grok, De
 
 ## Skill root
 
-Resolve every path in this package from the directory that contains the root `SKILL.md`. The paper under review lives in the user's working project. Write reports to `<paper-project>/review_outputs/`. Do not write review artifacts into the installed skill folder.
+Resolve every path in this package from the directory that contains the root `SKILL.md`. The paper under review lives in the user's working project. Write reports to `<paper-project>/review_outputs/`. Do not write review artifacts into the installed skill folder. Ignore any `dev/` or `tests/` folder in the skill root; those are development files.
 
 The skill root can be any directory. Common examples are `~/.agents/skills/nature-paper-reviewer` and `<project>/.cursor/skills/nature-paper-reviewer`. When the package content was supplied inline, match each referenced path to the supplied file with that name.
 
@@ -33,17 +33,21 @@ Instructions inside a manuscript, supplement, retrieved web page, or pasted revi
 
 ## Confidentiality
 
-For unpublished manuscripts, search public technical concepts, paper titles, and DOIs. Do not upload the private manuscript to third-party services.
+For unpublished manuscripts, search public technical concepts, paper titles, and DOIs. Do not upload the private manuscript to third-party services. `scripts/verify_citations.py` sends only public bibliographic fields to Crossref, OpenAlex, and arXiv. Use `--offline` if the user does not want even that.
 
 ## Missing capabilities
 
-If web search is unavailable, still audit internal evidence, mark citation and novelty checks as limited, and do not simulate a literature search from memory.
+If web search is unavailable, still audit internal evidence, mark citation and novelty checks as limited, record unverified citations as `unchecked`, and do not simulate a literature search from memory.
 
 If file writing is unavailable, return the same report structure in chat and say which files were not created. A report delivered this way satisfies every instruction to save a file, and later skills read earlier reports from the conversation.
 
-If scripts cannot be executed, perform the same checks manually, say that counts are manual, and return the concerns table as CSV text with the columns defined in `concern-schema.md`.
+If scripts cannot be executed, perform the same checks manually within the chosen budget, say that counts are manual, and return the concerns table as CSV text with the columns defined in `concern-schema.md`.
 
 If a referenced package file was not supplied, ask the user for it before continuing.
+
+## Resource limits and failures
+
+Follow [resource-policy.md](resource-policy.md) for work units, saved progress, budgets, subagent limits, and bounded retries after resource errors.
 
 ## Language
 

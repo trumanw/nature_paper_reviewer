@@ -1,3 +1,5 @@
+> Archived early draft. Its directory names and abstract word limit are outdated. Follow `SKILL.md` and the current references. This file is not part of the installed skill.
+
 下面是一份可以直接落地的 nature-paper-reviewer 开源项目构建指南。
 该架构将你的 4 阶段漏斗转化为主控编排器（Orchestrator）+ 4 个独立子技能（Sub-skills）的标准目录结构，完全兼容 Cursor IDE（.cursor/skills/）、Claude Code 和 Codex，并直接吸收了 ScientistTwo 的“文码一致性审计”与 NMI 的专属合规补丁。
 
